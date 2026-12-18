@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Calculator</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;min-height:100svh;display:grid;place-items:center;background:#ebe8df;
+ background-image:radial-gradient(#d6d2c8 1px, transparent 1px);background-size:16px 16px;
+ font:16px system-ui;color:#202924}
+main {width:min(94vw,370px);padding:22px;background:#f9f7ef;border-radius:28px;
+ box-shadow:inset 0 -5px #d2cfc4,0 20px 40px #42352030,0 2px 5px #42352030}
+h1 {display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 18px;letter-spacing:-.6px}
+h1:before {content:"";width:13px;height:13px;background:#f96935;border-radius:50%}
+h1:after {content:"";margin-left:auto;width:68px;height:19px;border-radius:4px;
+ background:repeating-linear-gradient(90deg,#413730 0 15px,#756659 15px 17px)}
+section {background:#cbd6b9;border-radius:12px;text-align:right;padding:14px;
+ box-shadow:inset 0 3px 6px #27302135;font-family:monospace}
+small,output {display:block;overflow-wrap:anywhere}
+small {min-height:20px;font-size:15px}
+output {font-size:clamp(32px,12vw,50px);letter-spacing:-2px;line-height:1.3}
+output.long {font-size:26px;letter-spacing:-1px}
+div {display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:22px 0 7px}
+button {border:0;border-radius:14px;height:clamp(44px,9svh,64px);background:#eeece4;
+ font:500 23px system-ui;color:inherit;cursor:pointer;box-shadow:0 3px #0002,0 4px 6px #0001}
+button:nth-child(-n+3) {background:#d7dfd6;font-size:19px}
+button:nth-child(4n) {background:#303935;color:white}
+button:last-child {background:#ff7545;color:#261509}
+button:hover {filter:brightness(.95)}
+button:active {transform:translateY(2px);box-shadow:none}
+</style>
+<main>
+<h1>Pocket Calculator</h1>
+<section><small></small><output aria-label="Result">0</output></section>
+<div>
+<button>AC</button><button aria-label="Change sign">±</button><button aria-label="Backspace">⌫</button><button>÷</button>
+<button>7</button><button>8</button><button>9</button><button>×</button>
+<button>4</button><button>5</button><button>6</button><button>−</button>
+<button>1</button><button>2</button><button>3</button><button>+</button>
+<button>0</button><button>.</button><button aria-label="Divide by 100">%</button><button>=</button>
+</div>
+</main>
+<script>
+const screenValue = document.querySelector('output')
+const historyLine = document.querySelector('small')
+const operations = {
+  '+': (a,b) => a+b, '−': (a,b) => a-b,
+  '×': (a,b) => a*b, '÷': (a,b) => a/b
+}
+let entry, left, operator, waiting, finished
+
+function reset() {
+  entry = '0'
+  operator = ''
+  waiting = finished = false
+  historyLine.textContent = ''
+}
+
+function format(value) {
+  return String(Number(value.toPrecision(12)))
+}
+
+function press(key) {
+  if (key === 'AC' || entry === 'Error') reset()
+  if (/^[0-9.]$/.test(key)) {
+    if (finished) { if (operator) { entry = '0'; finished = false } else reset() }
+    if (waiting) entry = '0'
+    waiting = false
+    if (key === '.') {
+      if (!entry.includes('.') && !entry.includes('e')) entry += '.'
+    } else if (entry.replace(/[-.]/g,'').length < 12 && !entry.includes('e')) {
+      entry = entry.replace(/^(-?)0$/, '$1') + key
+    }
+  } else if (key === '⌫') {
+    if (finished) { if (operator) { entry = '0'; finished = false } else reset() }
+    else if (!waiting) entry = entry.slice(0,-1).replace(/^-?$/, '0')
+  } else if (key === '±' || key === '%') {
+    if (waiting) entry = '0'
+    waiting = false
+    if (finished) historyLine.textContent = ''
+    if (key === '±') entry = entry.startsWith('-') ? entry.slice(1) : '-' + entry
+    else { entry = format(Number(entry)/100); finished = true }
+  } else if (key in operations || key === '=') {
+    if (operator && !waiting) {
+      const right = Number(entry)
+      historyLine.textContent = [left, operator, entry, '='].join(' ')
+      const result = operations[operator](left, right)
+      if (!Number.isFinite(result)) {
+        historyLine.textContent = operator === '÷' && !right ? 'Cannot divide by zero' : 'Out of range'
+        entry = 'Error'
+        return
+      }
+      entry = format(result)
+      operator = ''
+      finished = true
+    }
+    if (key !== '=') {
+      left = Number(entry)
+      operator = key
+      waiting = true
+      finished = false
+      historyLine.textContent = entry + ' ' + key
+    }
+  }
+}
+
+function input(key) {
+  press(key)
+  screenValue.textContent = entry
+  screenValue.classList.toggle('long', entry.length > 8)
+}
+reset()
+document.querySelectorAll('button').forEach(button => {
+  button.onclick = () => input(button.textContent)
+})
+const shortcuts = {Escape:'AC', Backspace:'⌫', Enter:'=', '*':'×', '/':'÷', '-':'−'}
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const key = shortcuts[event.key] || event.key
+  if (event.key in shortcuts || /^[0-9.+%=]$/.test(key)) {
+    event.preventDefault()
+    input(key)
+  }
+})
+</script>
+</html>
