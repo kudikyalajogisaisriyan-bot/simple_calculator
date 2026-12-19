@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fair Share · Bill splitter</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;min-height:100vh;display:grid;place-items:center;background:#e4efe9;color:#123830;font:1rem system-ui}
+main {width:min(92%,420px);background:white;padding:2rem;border-radius:22px;box-shadow:0 18px 60px #153c3215}
+h1 {margin:0;letter-spacing:-.04em}
+p {margin:.4rem 0 1.5rem}
+form {display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+label {font-weight:600}
+label:first-child {grid-column:span 2}
+input {width:100%;margin-top:.4rem;border:1px solid #91afa6;border-radius:9px;padding:.7rem;font:inherit;color:inherit}
+output {display:block;background:#123830;color:#cbff93;padding:1.3rem;margin-top:1.5rem;border-radius:12px;font-size:1.35rem;font-weight:650}
+small {display:block;color:white;margin-top:.5rem;font-size:.9rem;font-weight:400}
+</style>
+<main>
+<h1>Fair Share</h1>
+<p>Split a bill down to the last cent.</p>
+<form>
+<label>Bill (USD)<input id="bill" type="number" min="0" max="999999" step=".01" value="48.50" required></label>
+<label>Tip (%)<input id="tip" type="number" min="0" max="100" step=".01" value="15" required></label>
+<label>People<input id="people" type="number" min="1" max="1000" value="3" required></label>
+</form>
+<output for="bill tip people"></output>
+</main>
+<script>
+function split(amount, percent, count) {
+  const cents = Math.round(amount * 100);
+  const total = cents + Math.round(cents * Math.round(percent * 100) / 10000);
+  return [total, Math.floor(total / count), total % count];
+}
+
+const form = document.querySelector('form');
+const result = document.querySelector('output');
+const money = cents => '$' + (cents / 100).toFixed(2);
+
+function update() {
+  if (!form.checkValidity()) {
+    result.textContent = 'Check the bill, tip (0–100%) and people (1–1000).';
+    return;
+  }
+  const values = Array.from(form.elements, input => input.valueAsNumber);
+  const [total, share, extra] = split(...values);
+  result.textContent = extra
+    ? extra + ' × ' + money(share + 1) + ' and ' + (values[2] - extra) + ' × ' + money(share)
+    : money(share) + ' each';
+  const detail = document.createElement('small');
+  detail.textContent = 'Total with tip ' + money(total);
+  result.append(detail);
+}
+form.addEventListener('input', update);
+update();
+</script>
+</html>
