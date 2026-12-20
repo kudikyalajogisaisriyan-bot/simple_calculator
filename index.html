@@ -23,15 +23,32 @@ output.long {font-size:26px;letter-spacing:-1px}
 div {display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:22px 0 7px}
 button {border:0;border-radius:14px;height:clamp(44px,9svh,64px);background:#eeece4;
  font:500 23px system-ui;color:inherit;cursor:pointer;box-shadow:0 3px #0002,0 4px 6px #0001}
-button:nth-child(-n+3) {background:#d7dfd6;font-size:19px}
-button:nth-child(4n) {background:#303935;color:white}
-button:last-child {background:#ff7545;color:#261509}
+div button:nth-child(-n+3) {background:#d7dfd6;font-size:19px}
+div button:nth-child(4n) {background:#303935;color:white}
+div button:last-child {background:#ff7545;color:#261509}
 button:hover {filter:brightness(.95)}
 button:active {transform:translateY(2px);box-shadow:none}
+button:focus-visible,summary:focus-visible {outline:3px solid #126b86;outline-offset:3px}
+nav {display:flex;gap:8px;margin-top:14px}
+nav button,details button {flex:1;background:transparent;color:inherit;
+ font:600 14px system-ui;box-shadow:none;height:40px;border:1px solid #c7cac0}
+nav button:hover,details button:hover {background:#e2e7dc}
+nav + div {margin-top:10px}
+details {margin-top:18px;font-size:14px}
+summary {cursor:pointer;font-weight:600;padding:6px 0}
+aside {max-height:180px;overflow:auto}
+aside button {display:block;width:100%;height:auto;padding:10px;margin:4px 0;text-align:right;overflow-wrap:anywhere}
+details p {font-size:13px;color:#48564e}
+a {color:#245847}
+#memory {float:left;font-weight:bold;margin-right:6px}
 </style>
 <main>
 <h1>Pocket Calculator</h1>
-<section><small></small><output aria-label="Result">0</output></section>
+<section><span id="memory"></span><small></small><output aria-label="Result">0</output></section>
+<nav aria-label="Memory">
+<button aria-label="Clear memory">MC</button><button aria-label="Recall memory">MR</button>
+<button aria-label="Add to memory">M+</button><button aria-label="Subtract from memory">M−</button>
+</nav>
 <div>
 <button>AC</button><button aria-label="Change sign">±</button><button aria-label="Backspace">⌫</button><button>÷</button>
 <button>7</button><button>8</button><button>9</button><button>×</button>
@@ -39,6 +56,12 @@ button:active {transform:translateY(2px);box-shadow:none}
 <button>1</button><button>2</button><button>3</button><button>+</button>
 <button>0</button><button>.</button><button aria-label="Divide by 100">%</button><button>=</button>
 </div>
+<details>
+<summary>History (<span id="count">0</span>)</summary>
+<p>Select a result to reuse it. The last 20 calculations stay until you reload.</p>
+<aside aria-label="Recent calculations"></aside>
+<button id="clear" hidden>Clear history</button>
+</details>
 </main>
 <script>
 const screenValue = document.querySelector('output')
@@ -48,6 +71,36 @@ const operations = {
   '×': (a,b) => a*b, '÷': (a,b) => a/b
 }
 let entry, left, operator, waiting, finished
+
+const tape = document.querySelector('aside')
+const clearHistory = document.querySelector('#clear')
+let memory = 0
+
+function updateCount() {
+  document.querySelector('#count').textContent = tape.childElementCount
+  clearHistory.hidden = !tape.childElementCount
+}
+clearHistory.onclick = () => {
+  tape.replaceChildren()
+  updateCount()
+}
+
+function recall(value) {
+  if (!operator || entry === 'Error') reset()
+  entry = value
+  waiting = false
+  finished = true
+  render()
+}
+
+function record(expression, value) {
+  const row = document.createElement('button')
+  row.textContent = expression + ' ' + value
+  row.onclick = () => recall(value)
+  tape.prepend(row)
+  if (tape.childElementCount > 20) tape.lastElementChild.remove()
+  updateCount()
+}
 
 function reset() {
   entry = '0'
@@ -61,6 +114,13 @@ function format(value) {
 }
 
 function press(key) {
+  if (key === 'MR') return recall(String(memory))
+  if (key === 'MC' || key === 'M+' || key === 'M−') {
+    const next = key === 'MC' ? 0 : memory + Number(entry) * (key === 'M+' ? 1 : -1)
+    if (Number.isFinite(next)) memory = Number(format(next))
+    document.querySelector('#memory').textContent = memory ? 'M' : ''
+    return
+  }
   if (key === 'AC' || entry === 'Error') reset()
   if (/^[0-9.]$/.test(key)) {
     if (finished) { if (operator) { entry = '0'; finished = false } else reset() }
@@ -77,7 +137,7 @@ function press(key) {
   } else if (key === '±' || key === '%') {
     if (waiting) entry = '0'
     waiting = false
-    if (finished) historyLine.textContent = ''
+    if (finished && !operator) historyLine.textContent = ''
     if (key === '±') entry = entry.startsWith('-') ? entry.slice(1) : '-' + entry
     else { entry = format(Number(entry)/100); finished = true }
   } else if (key in operations || key === '=') {
@@ -91,6 +151,7 @@ function press(key) {
         return
       }
       entry = format(result)
+      record(historyLine.textContent, entry)
       operator = ''
       finished = true
     }
@@ -106,16 +167,21 @@ function press(key) {
 
 function input(key) {
   press(key)
+  render()
+}
+
+function render() {
   screenValue.textContent = entry
   screenValue.classList.toggle('long', entry.length > 8)
 }
 reset()
-document.querySelectorAll('button').forEach(button => {
+document.querySelectorAll('nav button, div button').forEach(button => {
   button.onclick = () => input(button.textContent)
 })
 const shortcuts = {Escape:'AC', Backspace:'⌫', Enter:'=', '*':'×', '/':'÷', '-':'−'}
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.key === 'Enter' && event.target.matches('button:focus-visible, summary')) return
   const key = shortcuts[event.key] || event.key
   if (event.key in shortcuts || /^[0-9.+%=]$/.test(key)) {
     event.preventDefault()
