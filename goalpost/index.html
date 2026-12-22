@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goalpost · Savings planner</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#edeef8;color:#212340;font:1rem system-ui;display:grid;place-items:center;min-height:100svh}
+main {width:min(92%,460px);padding:clamp(20px,5vw,36px);background:white;border-radius:24px;box-shadow:0 14px 45px #21234014}
+h1 {font-size:2.2rem;letter-spacing:-.05em;margin:0}
+p {color:#585b78;margin:6px 0 22px}
+label {display:block;font-weight:600;margin:14px 0}
+input {display:block;margin-top:6px;width:100%;font:inherit;border:1px solid #bbbcd2;padding:10px;border-radius:9px;color:inherit}
+output {display:block;background:#282354;color:white;border-radius:16px;padding:20px;margin-top:24px;overflow-wrap:anywhere}
+strong {display:block;color:#bbf6bc;font-size:1.55rem}
+progress {width:100%;accent-color:#91e7ac;margin:12px 0}
+small {display:block;margin-top:16px;color:#585b78}
+</style>
+<main>
+<h1>Goalpost</h1>
+<p>How long until you reach your savings goal?</p>
+<form>
+<label>Target amount<input type="number" min="0.01" max="999999999" step="0.01" required value="5000"></label>
+<label>Already saved<input type="number" min="0" max="999999999" step="0.01" required value="1250"></label>
+<label>Monthly deposit<input type="number" min="0" max="999999999" step="0.01" required value="300"></label>
+</form>
+<output>
+  <strong></strong>
+  <progress aria-label="Savings progress" max="1"></progress>
+  <span></span>
+</output>
+<small>Use the same currency throughout. Estimates assume fixed monthly deposits and exclude interest and fees.</small>
+</main>
+<script>
+function plan(goal, saved, monthly) {
+  const remaining = Math.max(0, goal - saved)
+  const months = remaining === 0 ? 0 : monthly ? Math.ceil(remaining / monthly) : null
+  return {remaining, months, progress: Math.min(saved / goal, 1)}
+}
+
+const form = document.querySelector('form')
+const title = document.querySelector('strong')
+const bar = document.querySelector('progress')
+const detail = document.querySelector('span')
+
+function update() {
+  bar.hidden = !form.checkValidity()
+  if (bar.hidden) {
+    title.textContent = 'Check your amounts'
+    detail.textContent = Array.from(form.elements).find(field => !field.validity.valid).validationMessage
+    return
+  }
+  // Calculate in hundredths so fractional deposits add up exactly.
+  const amounts = Array.from(form.elements, field => Math.round(field.valueAsNumber * 100))
+  const {remaining, months, progress} = plan(...amounts)
+  bar.value = progress
+  title.textContent = months === null ? 'Add a monthly deposit'
+    : months === 0 ? 'Goal reached!'
+    : months === 1 ? '1 month to go' : months.toLocaleString() + ' months to go'
+  detail.textContent = Math.min(remaining ? 99 : 100, Math.floor(progress * 100 + 1e-10)) + '% saved · ' +
+    (remaining / 100).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + ' left'
+}
+form.addEventListener('input', update)
+update()
+</script>
+</html>
